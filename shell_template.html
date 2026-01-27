@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+
+<body>
+    <input type="file" id="fileInput" accept="audio/*">
+    <button onclick="processFile()">Process File</button>
+    <div id="output"></div>
+
+    {{{ SCRIPT }}}
+
+    <script>
+        async function processFile() {
+            const fileInput = document.getElementById('fileInput');
+            const output = document.getElementById('output');
+
+            if (!fileInput.files.length) {
+                output.textContent = 'Please select a file';
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const arrayBuffer = await file.arrayBuffer();
+            const bytes = new Uint8Array(arrayBuffer);
+
+            const ptr = Module._malloc(bytes.length);
+            Module.HEAPU8.set(bytes, ptr);
+
+            // Allocate memory for filename
+            const filename = file.name;
+            const filenamePtr = Module.allocateUTF8(filename);
+
+            try {
+                const result = Module._process_file_c(filenamePtr, ptr, bytes.length);
+
+                if (result === 0) {
+                    output.innerHTML = `<p style="color: green;">Successfully processed: ${file.name}</p>`;
+                } else {
+                    output.innerHTML = `<p style="color: red;">Error (code: ${result})</p>`;
+                }
+            } finally {
+                Module._free(ptr);
+                Module._free(filenamePtr);
+            }
+        }
+
+        document.getElementById('fileInput').addEventListener('change', processFile);
+    </script>
+</body>
+
+</html>
