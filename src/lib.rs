@@ -1,13 +1,26 @@
 use std::ffi::CStr;
-use std::io::Cursor;
+use std::fs::File;
+use std::io::{Cursor, Write};
 use std::os::raw::c_char;
 use std::panic;
+
+use serde::Serialize;
+
+#[derive(Serialize, Debug)]
+struct Tag {
+    title: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    year: Option<String>,
+    album_cover: Option<Vec<u8>>,
+}
 
 #[no_mangle]
 pub extern "C" fn process_file_c(
     file_name: *const c_char,
     file_data: *const u8,
     file_size: usize,
+    out: *mut *const c_char,
 ) -> i32 {
     panic::set_hook(Box::new(|panic_info| {
         eprintln!("Panic: {:?}", panic_info);
@@ -29,7 +42,19 @@ pub extern "C" fn process_file_c(
     let file_data = unsafe { std::slice::from_raw_parts(file_data, file_size).to_vec() };
 
     match process_file_impl(file_name, file_data) {
-        Ok(_) => 0,
+        Ok(tag) => {
+            let c_string = std::ffi::CString::new(tag);
+            match c_string {
+                Ok(s) => unsafe {
+                    *out = s.into_raw();
+                    0
+                },
+                Err(e) => {
+                    eprintln!("Error: {}", e);
+                    -4
+                }
+            }
+        }
         Err(e) => {
             eprintln!("Error: {}", e);
             -3
@@ -46,8 +71,15 @@ fn process_file_impl(
 
     let ext = file_name.split(".").last().unwrap_or("");
     let meta = multitag::Tag::read_from(ext, Cursor::new(file_data))?;
+    let album_info = meta.get_album_info();
 
-    let title = meta.title().unwrap_or_default().to_string();
-    println!("Title: {}", title);
-    Ok(title)
+    let tag = Tag {
+        title: Some("hello".to_string()),
+        artist: meta.artist().map(|s| s.to_string()),
+        album: album_info.as_ref().and_then(|a| a.title.clone()),
+        year: meta.date().map(|s| s.to_string()),
+        album_cover: album_info.and_then(|a| a.cover.and_then(|c| Some(c.data))),
+    };
+
+    Ok(serde_json::to_string(&tag)?)
 }
