@@ -43,15 +43,13 @@
 
                     lastJsonStr = jsonStr;
 
-                    output.innerHTML = jsonStr;
-
-                    /*output.innerHTML = `
-                        <p><strong>Title:</strong> ${tag.title || 'N/A'}</p>
-                        <p><strong>Artist:</strong> ${tag.artist || 'N/A'}</p>
-                        <p><strong>Album:</strong> ${tag.album || 'N/A'}</p>
-                        <p><strong>Year:</strong> ${tag.year || 'N/A'}</p>
+                    output.innerHTML = `
+                        <p><strong>Title:</strong> <input type="text" id="title" name="title" value="${tag.title || 'N/A'}"></p>
+                        <p><strong>Artist:</strong> <input type="text" id="artist" name="artist" value="${tag.artist || 'N/A'}"></p>
+                        <p><strong>Album:</strong> <input type="text" id="album" name="album" value="${tag.album || 'N/A'}"></p>
+                        <p><strong>Year:</strong> <input type="text" id="year" name="year" value="${tag.year || 'N/A'}"></p>
                         ${tag.album_cover ? `<img src="data:image/jpeg;base64,${tag.album_cover}" alt="Album Cover" style="max-width: 200px;">` : ''}
-                    `;*/
+                    `;
                 } else {
                     output.innerHTML = `<p style="color: red;">Error processing file: code ${result}</p>`;
                 }

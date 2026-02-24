@@ -1,10 +1,10 @@
 use std::ffi::CStr;
-use std::fs::File;
-use std::io::{Cursor, Write};
+use std::io::Cursor;
 use std::os::raw::c_char;
 use std::panic;
 
 use serde::Serialize;
+use base64::Engine;
 
 #[derive(Serialize, Debug)]
 struct Tag {
@@ -12,7 +12,7 @@ struct Tag {
     artist: Option<String>,
     album: Option<String>,
     year: Option<String>,
-    album_cover: Option<Vec<u8>>,
+    album_cover: Option<String>,
 }
 
 #[no_mangle]
@@ -72,13 +72,13 @@ fn process_file_impl(
     let ext = file_name.split(".").last().unwrap_or("");
     let meta = multitag::Tag::read_from(ext, Cursor::new(file_data))?;
     let album_info = meta.get_album_info();
-
+    
     let tag = Tag {
-        title: Some("hello".to_string()),
+        title: meta.title().map(|s| s.to_string()),
         artist: meta.artist().map(|s| s.to_string()),
         album: album_info.as_ref().and_then(|a| a.title.clone()),
         year: meta.date().map(|s| s.to_string()),
-        album_cover: album_info.and_then(|a| a.cover.and_then(|c| Some(c.data))),
+        album_cover: album_info.and_then(|a| a.cover.as_ref().map(|c| base64::prelude::BASE64_STANDARD.encode(&c.data))),
     };
 
     Ok(serde_json::to_string(&tag)?)
