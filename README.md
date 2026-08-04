@@ -5,15 +5,15 @@ webtagger is a web app that allows for the editing of music metadata in your bro
 ## Building
 
 ### Prerequisites
-- `emcc`
+
 - `cargo`
-- the `wasm32-unknown-emscripten` rust target
+- the `wasm32-unknown-unknown` rust target
+- `wasm-pack`
 
 ---
 
-Then simply run `build.sh`.
-
-In the `out/` folder, hosting `index.html` will display the app.
+To build, run `build.sh` or `build.bat`, depending on your operating system.
+You can then host `out/` to display the web app.
 
 ## License
 

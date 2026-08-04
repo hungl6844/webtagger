@@ -1,0 +1,5 @@
+[env]
+CFLAGS_wasm32_unknown_unknown = "-I/home/akshat/Projects/webtagger/wasm-shims -ffreestanding"
+
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=-z", "-C", "link-arg=muldefs"]
