@@ -29,6 +29,12 @@ pub struct FileState {
 }
 
 #[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console)]
+    fn log(s: &str);
+}
+
+#[wasm_bindgen]
 pub fn write_to_file(
     filename: &str,
     data: &mut [u8],
@@ -42,14 +48,14 @@ pub fn write_to_file(
         handle: Box::new(FileHandle { fd: 1 }),
     }));
 
-    let mut tags = Tag::read_from(
-        filename
-            .split('.')
-            .last()
-            .ok_or(JsValue::from_str("no file extension"))?,
-        Cursor::new(data),
-    )
-    .map_err(|_| JsValue::from_str("failed to read tags"))?;
+    let cursor_data = Cursor::new(data);
+    let filetype = filename
+        .split('.')
+        .last()
+        .ok_or(JsValue::from_str("no file extension"))?;
+    log("hgggg");
+    let mut tags = Tag::read_from(filetype, cursor_data)
+        .map_err(|_| JsValue::from_str("failed to read tags"))?;
 
     let new_tags = serde_json::from_str::<Tags>(fields)
         .map_err(|_| JsValue::from_str("failed to parse fields"))?;

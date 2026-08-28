@@ -5,307 +5,39 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>webtagger</title>
-    <style>
-        :root {
-            color-scheme: dark;
-            --bg: #0b1020;
-            --panel: rgba(15, 23, 42, 0.78);
-            --panel-border: rgba(148, 163, 184, 0.22);
-            --text: #e2e8f0;
-            --muted: #94a3b8;
-            --accent: #38bdf8;
-            --accent-2: #34d399;
-            --danger: #fb7185;
-            --shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            min-height: 100vh;
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            color: var(--text);
-            background:
-                radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 28%),
-                radial-gradient(circle at bottom right, rgba(52, 211, 153, 0.12), transparent 26%),
-                linear-gradient(180deg, #0b1020 0%, #060816 100%);
-        }
-
-        .shell {
-            width: min(1100px, calc(100% - 32px));
-            margin: 0 auto;
-            padding: 36px 0 48px;
-        }
-
-        .hero {
-            display: grid;
-            gap: 12px;
-            margin-bottom: 22px;
-        }
-
-        .eyebrow {
-            margin: 0;
-            text-transform: uppercase;
-            letter-spacing: 0.18em;
-            font-size: 0.75rem;
-            color: var(--accent);
-        }
-
-        h1 {
-            margin: 0;
-            font-size: clamp(2rem, 5vw, 4rem);
-            line-height: 0.95;
-        }
-
-        .lead {
-            margin: 0;
-            max-width: 68ch;
-            color: var(--muted);
-            font-size: 1rem;
-            line-height: 1.6;
-        }
-
-        .layout {
-            display: grid;
-            grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-            gap: 20px;
-            align-items: start;
-        }
-
-        .card {
-            background: var(--panel);
-            border: 1px solid var(--panel-border);
-            border-radius: 24px;
-            box-shadow: var(--shadow);
-            backdrop-filter: blur(18px);
-        }
-
-        .form-card {
-            padding: 24px;
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
-        }
-
-        .field {
-            display: grid;
-            gap: 8px;
-        }
-
-        .field.full {
-            grid-column: 1 / -1;
-        }
-
-        label {
-            font-size: 0.92rem;
-            color: var(--text);
-        }
-
-        input,
-        textarea,
-        button {
-            font: inherit;
-        }
-
-        input,
-        textarea {
-            width: 100%;
-            border-radius: 14px;
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            background: rgba(15, 23, 42, 0.88);
-            color: var(--text);
-            padding: 12px 14px;
-            outline: none;
-        }
-
-        input:focus,
-        textarea:focus {
-            border-color: rgba(56, 189, 248, 0.75);
-            box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.12);
-        }
-
-        textarea {
-            min-height: 190px;
-            resize: vertical;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        }
-
-        .hint {
-            margin: 0;
-            color: var(--muted);
-            font-size: 0.85rem;
-            line-height: 1.45;
-        }
-
-        .actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 18px;
-        }
-
-        button {
-            border: 0;
-            border-radius: 999px;
-            padding: 12px 18px;
-            cursor: pointer;
-            transition: transform 0.15s ease, opacity 0.15s ease;
-        }
-
-        button:hover {
-            transform: translateY(-1px);
-        }
-
-        .primary {
-            background: linear-gradient(135deg, var(--accent), var(--accent-2));
-            color: #03111f;
-            font-weight: 700;
-        }
-
-        .secondary {
-            background: rgba(148, 163, 184, 0.12);
-            color: var(--text);
-            border: 1px solid rgba(148, 163, 184, 0.2);
-        }
-
-        .side {
-            padding: 22px;
-            display: grid;
-            gap: 16px;
-        }
-
-        .side h2 {
-            margin: 0;
-            font-size: 1.05rem;
-        }
-
-        .status {
-            padding: 12px 14px;
-            border-radius: 14px;
-            background: rgba(15, 23, 42, 0.8);
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            color: var(--muted);
-            line-height: 1.5;
-        }
-
-        .status.ok {
-            color: #bbf7d0;
-            border-color: rgba(52, 211, 153, 0.28);
-        }
-
-        .status.error {
-            color: #fecdd3;
-            border-color: rgba(251, 113, 133, 0.28);
-        }
-
-        .download {
-            display: none;
-            align-items: center;
-            justify-content: center;
-            text-decoration: none;
-            text-align: center;
-        }
-
-        .download.visible {
-            display: inline-flex;
-        }
-
-        @media (max-width: 900px) {
-            .layout {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        @media (max-width: 640px) {
-            .shell {
-                width: min(100% - 20px, 1100px);
-                padding-top: 20px;
-            }
-
-            .form-card,
-            .side {
-                padding: 18px;
-            }
-
-            .grid {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
 </head>
 
 <body>
-    <main class="shell">
-        <header class="hero">
-            <p class="eyebrow">webtagger</p>
-            <h1>Edit audio tags in the browser.</h1>
-            <p class="lead">Choose a file, fill in the metadata fields, and the page will pass the filename, audio
-                bytes, and tag JSON directly into <strong>write_to_file</strong>.</p>
-        </header>
+    <h1>webtagger</h1>
+    <p>Edit audio tags in the browser.</p>
 
-        <section class="layout">
-            <form id="tag-form" class="card form-card">
-                <div class="grid">
-                    <div class="field full">
-                        <label for="audio-file">Audio file</label>
-                        <input id="audio-file" name="audio-file" type="file" accept="audio/*,.ogg,.mp3,.flac,.m4a,.wav"
-                            required>
-                        <p class="hint">This is the file whose bytes get sent to Rust.</p>
-                    </div>
+    <form id="tag-form">
+        <label for="audio-file">Audio file:</label>
+        <input id="audio-file" name="audio-file" type="file" accept="audio/*,.ogg,.mp3,.flac,.m4a,.wav" required>
 
-                    <div class="field">
-                        <label for="title">Title</label>
-                        <input id="title" name="title" type="text" placeholder="Song title">
-                    </div>
+        <label for="title">Title:</label>
+        <input id="title" name="title" type="text" placeholder="Song title">
 
-                    <div class="field">
-                        <label for="artist">Artist</label>
-                        <input id="artist" name="artist" type="text" placeholder="Artist name">
-                    </div>
+        <label for="artist">Artist:</label>
+        <input id="artist" name="artist" type="text" placeholder="Artist name">
 
-                    <div class="field full">
-                        <label for="album">Album</label>
-                        <input id="album" name="album" type="text" placeholder="Album name">
-                    </div>
+        <label for="album">Album:</label>
+        <input id="album" name="album" type="text" placeholder="Album name">
 
-                    <div class="field full">
-                        <label for="album-cover">Album cover image</label>
-                        <input id="album-cover" name="album-cover" type="file" accept="image/*">
-                        <p class="hint">If selected, the image bytes and MIME type are nested under
-                            <code>album_cover</code>.</p>
-                    </div>
+        <label for="album-cover">Album cover image:</label>
+        <input id="album-cover" name="album-cover" type="file" accept="image/*">
 
-                    <div class="field full">
-                        <label for="fields">Outgoing JSON</label>
-                        <textarea id="fields" readonly spellcheck="false"></textarea>
-                        <p class="hint">This is the exact payload passed as the <code>fields</code> argument.</p>
-                    </div>
-                </div>
+        <label for="fields">Outgoing JSON:</label>
+        <textarea id="fields" readonly spellcheck="false"></textarea>
 
-                <div class="actions">
-                    <button class="primary" type="submit">Write tags</button>
-                    <button class="secondary" type="button" id="clear-button">Reset form</button>
-                </div>
-            </form>
+        <button type="submit">Write tags</button>
+        <button type="button" id="clear-button">Reset form</button>
+    </form>
 
-            <aside class="card side">
-                <div>
-                    <h2>Output</h2>
-                    <p class="hint">When the Rust function returns the updated bytes, the result becomes a download link
-                        here.</p>
-                </div>
+    <h2>Output</h2>
+    <div id="status">Waiting for a file.</div>
+    <a id="download" href="#" download="updated-file" style="display:none;">Download updated file</a>
 
-                <div id="status" class="status">Waiting for a file.</div>
-                <a id="download" class="secondary download" href="#" download="updated-file">Download updated file</a>
-            </aside>
-        </section>
-    </main>
     <script type="module" src="./index.js"></script>
 </body>
 

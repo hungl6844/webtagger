@@ -79,7 +79,11 @@ async function handleSubmit(event) {
         downloadLink.classList.add('visible');
         setStatus(`Rust returned ${updatedBytes.length} bytes. Download is ready.`, 'ok');
     } catch (error) {
-        setStatus(error instanceof Error ? error.message : String(error), 'error');
+        const message = error && typeof error === 'object' && 'message' in error
+            ? String(error.message)
+            : String(error);
+        setStatus(message || 'Unknown error', 'error');
+        console.error('write_to_file failed', error);
     }
 }
 
