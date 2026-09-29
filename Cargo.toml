@@ -7,6 +7,7 @@ repository = "https://https://github.com/hungl6844/webtagger"
 license = "MIT"
 
 [dependencies]
+base64 = "0.23.1"
 console_error_panic_hook = "0.1.7"
 js-sys = "0.3.103"
 multitag = "0.4.3"

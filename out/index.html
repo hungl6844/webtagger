@@ -24,8 +24,12 @@
         <label for="album">Album:</label>
         <input id="album" name="album" type="text" placeholder="Album name">
 
+        <label for="album-artist">Album artist:</label>
+        <input id="album-artist" name="album-artist" type="text" placeholder="Album artist">
+
         <label for="album-cover">Album cover image:</label>
         <input id="album-cover" name="album-cover" type="file" accept="image/*">
+        <img id="cover-preview" alt="Cover preview" style="display: none; max-width: 300px; margin-top: 10px;" />
 
         <label for="fields">Outgoing JSON:</label>
         <textarea id="fields" readonly spellcheck="false"></textarea>
@@ -36,7 +40,7 @@
 
     <h2>Output</h2>
     <div id="status">Waiting for a file.</div>
-    <a id="download" href="#" download="updated-file" style="display:none;">Download updated file</a>
+    <button id="download" type="button" hidden>Download updated file</button>
 
     <script type="module" src="./index.js"></script>
 </body>

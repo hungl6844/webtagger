@@ -21,7 +21,7 @@ pub extern "C" fn memchr(s: *const c_void, c: i32, count: usize) -> *mut c_void 
 }
 
 #[no_mangle]
-pub extern "C" fn strlen(s: *const c_char) -> usize {
+pub unsafe extern "C" fn strlen(s: *const c_char) -> usize {
     if s.is_null() {
         return 0;
     }

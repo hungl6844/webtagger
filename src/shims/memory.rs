@@ -69,7 +69,7 @@ pub extern "C" fn calloc(num: usize, size: usize) -> *mut c_void {
 }
 
 #[no_mangle]
-pub extern "C" fn memset(dest: *mut c_void, value: i32, count: usize) -> *mut c_void {
+pub unsafe extern "C" fn memset(dest: *mut c_void, value: i32, count: usize) -> *mut c_void {
     unsafe {
         core::ptr::write_bytes(dest as *mut u8, value as u8, count);
     }
@@ -77,7 +77,11 @@ pub extern "C" fn memset(dest: *mut c_void, value: i32, count: usize) -> *mut c_
 }
 
 #[no_mangle]
-pub extern "C" fn memcpy(dest: *mut c_void, src: *const c_void, count: usize) -> *mut c_void {
+pub unsafe extern "C" fn memcpy(
+    dest: *mut c_void,
+    src: *const c_void,
+    count: usize,
+) -> *mut c_void {
     unsafe {
         core::ptr::copy_nonoverlapping(src as *const u8, dest as *mut u8, count);
     }
@@ -85,7 +89,7 @@ pub extern "C" fn memcpy(dest: *mut c_void, src: *const c_void, count: usize) ->
 }
 
 #[no_mangle]
-pub extern "C" fn memcmp(s1: *const c_void, s2: *const c_void, count: usize) -> i32 {
+pub unsafe extern "C" fn memcmp(s1: *const c_void, s2: *const c_void, count: usize) -> i32 {
     unsafe {
         let slice1 = std::slice::from_raw_parts(s1 as *const u8, count);
         let slice2 = std::slice::from_raw_parts(s2 as *const u8, count);
@@ -104,7 +108,11 @@ pub extern "C" fn alloca(size: usize) -> *mut c_void {
 }
 
 #[no_mangle]
-pub extern "C" fn memmove(dest: *mut c_void, src: *const c_void, count: usize) -> *mut c_void {
+pub unsafe extern "C" fn memmove(
+    dest: *mut c_void,
+    src: *const c_void,
+    count: usize,
+) -> *mut c_void {
     unsafe {
         core::ptr::copy(src as *const u8, dest as *mut u8, count);
     }
@@ -135,7 +143,9 @@ pub extern "C" fn realloc(ptr: *mut c_void, new_size: usize) -> *mut c_void {
         .unwrap_or(0);
 
     let copy_size = std::cmp::min(old_size, new_size);
-    memcpy(new_ptr, ptr as *const c_void, copy_size);
+    unsafe {
+        memcpy(new_ptr, ptr as *const c_void, copy_size);
+    }
 
     free(ptr);
     new_ptr
