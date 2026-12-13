@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>webtagger</title>
+    <link rel="stylesheet" href="./style.css">
 </head>
 
 <body>
@@ -12,30 +13,45 @@
     <p>Edit audio tags in the browser.</p>
 
     <form id="tag-form">
-        <label for="audio-file">Audio file:</label>
-        <input id="audio-file" name="audio-file" type="file" accept="audio/*,.ogg,.mp3,.flac,.m4a,.wav" required>
+        <section class="form-fields" aria-label="Audio metadata">
+            <div class="form-field">
+                <label for="audio-file">Audio file:</label>
+                <input id="audio-file" name="audio-file" type="file" accept="audio/*,.ogg,.mp3,.flac,.m4a,.wav"
+                    required>
+            </div>
 
-        <label for="title">Title:</label>
-        <input id="title" name="title" type="text" placeholder="Song title">
+            <div class="form-field">
+                <label for="title">Title:</label>
+                <input id="title" name="title" type="text" placeholder="Song title">
+            </div>
 
-        <label for="artist">Artist:</label>
-        <input id="artist" name="artist" type="text" placeholder="Artist name">
+            <div class="form-field">
+                <label for="artist">Artist:</label>
+                <input id="artist" name="artist" type="text" placeholder="Artist name">
+            </div>
 
-        <label for="album">Album:</label>
-        <input id="album" name="album" type="text" placeholder="Album name">
+            <div class="form-field">
+                <label for="album">Album:</label>
+                <input id="album" name="album" type="text" placeholder="Album name">
+            </div>
 
-        <label for="album-artist">Album artist:</label>
-        <input id="album-artist" name="album-artist" type="text" placeholder="Album artist">
+            <div class="form-field">
+                <label for="album-artist">Album artist:</label>
+                <input id="album-artist" name="album-artist" type="text" placeholder="Album artist">
+            </div>
 
-        <label for="album-cover">Album cover image:</label>
-        <input id="album-cover" name="album-cover" type="file" accept="image/*">
-        <img id="cover-preview" alt="Cover preview" style="display: none; max-width: 300px; margin-top: 10px;" />
+            <div class="form-field">
+                <label for="album-cover">Album cover image:</label>
+                <input id="album-cover" name="album-cover" type="file" accept="image/*">
+                <canvas id="cover-preview" alt="Cover preview">
+            </div>
 
-        <label for="fields">Outgoing JSON:</label>
-        <textarea id="fields" readonly spellcheck="false"></textarea>
+        </section>
 
-        <button type="submit">Write tags</button>
-        <button type="button" id="clear-button">Reset form</button>
+        <div class="form-actions">
+            <button type="submit">Write tags</button>
+            <button type="button" id="clear-button">Reset form</button>
+        </div>
     </form>
 
     <h2>Output</h2>

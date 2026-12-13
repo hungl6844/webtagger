@@ -1,47 +1,116 @@
-import init, { get_file, read_from_file, set_file, write_to_file } from './pkg/webtagger.js';
+import init, {
+    take_file,
+    read_from_file,
+    set_file,
+    write_to_file,
+} from './pkg/webtagger.js';
 
-const audioFileInput = document.getElementById('audio-file');
-const albumCoverInput = document.getElementById('album-cover');
-const titleInput = document.getElementById('title');
-const artistInput = document.getElementById('artist');
-const albumInput = document.getElementById('album');
-const albumArtistInput = document.getElementById('album-artist');
-const coverPreview = document.getElementById('cover-preview');
-const fieldsTextarea = document.getElementById('fields');
-const form = document.getElementById('tag-form');
-const clearButton = document.getElementById('clear-button');
-const status = document.getElementById('status');
-const downloadButton = document.getElementById('download');
-let coverObjectUrl = null;
+/** @typedef {{ mime_type: string, data: Uint8Array | number[] }} CoverFields */
+/** @typedef {{ album?: string, album_artist?: string, cover?: CoverFields }} AlbumFields */
+/** @typedef {{ title?: string, artist?: string, album?: AlbumFields }} TagFields */
+/** @typedef {{ file: File | null, bytes: Uint8Array, mimeType: string, width: number, height: number }} CoverSource */
+
+const COVER_SIZE = 300;
+const COVER_MIME_TYPE = 'image/jpeg';
+const COVER_QUALITY = 0.95;
+
+const elements = {
+    audioFile: document.getElementById('audio-file'),
+    albumCover: document.getElementById('album-cover'),
+    title: document.getElementById('title'),
+    artist: document.getElementById('artist'),
+    album: document.getElementById('album'),
+    albumArtist: document.getElementById('album-artist'),
+    coverPreview: document.getElementById('cover-preview'),
+    form: document.getElementById('tag-form'),
+    clearButton: document.getElementById('clear-button'),
+    status: document.getElementById('status'),
+    download: document.getElementById('download'),
+};
+const coverContext = elements.coverPreview.getContext('2d');
+
 let downloadUrl = null;
 let downloadName = '';
+/** @type {CoverSource | null} */
+let coverSource = null;
 
-function clearCoverPreview() {
-    if (coverObjectUrl) {
-        URL.revokeObjectURL(coverObjectUrl);
-        coverObjectUrl = null;
-    }
-    coverPreview.removeAttribute('src');
-    coverPreview.style.display = 'none';
+function getSelectedFile(input) {
+    return input.files?.[0] || null;
 }
 
-function showCoverFile(file) {
+function getErrorMessage(error, fallback) {
+    const message = error?.message;
+    return message ? String(message) : String(error || fallback);
+}
+
+function clearCoverPreview() {
+    coverContext.clearRect(0, 0, elements.coverPreview.width, elements.coverPreview.height);
+    elements.coverPreview.hidden = true;
+    coverSource = null;
+}
+
+function drawCoverImage(source) {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => {
+            const canvas = elements.coverPreview;
+
+            canvas.width = COVER_SIZE;
+            canvas.height = COVER_SIZE;
+            const scale = Math.min(COVER_SIZE / image.naturalWidth, COVER_SIZE / image.naturalHeight);
+            const width = image.naturalWidth * scale;
+            const height = image.naturalHeight * scale;
+            const x = (COVER_SIZE - width) / 2;
+            const y = (COVER_SIZE - height) / 2;
+
+            coverContext.fillStyle = '#000';
+            coverContext.fillRect(0, 0, COVER_SIZE, COVER_SIZE);
+            coverContext.drawImage(image, x, y, width, height);
+            canvas.hidden = false;
+            resolve({ width: image.naturalWidth, height: image.naturalHeight });
+        };
+        image.onerror = () => reject(new Error('Unable to decode cover image.'));
+        image.src = source;
+    });
+}
+
+/** @param {Uint8Array | number[]} bytes @param {string} mimeType */
+function bytesToBlobUrl(bytes, mimeType) {
+    const binaryData = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    return URL.createObjectURL(new Blob([binaryData], { type: mimeType }));
+}
+
+/** @param {string | undefined} mimeType @param {Uint8Array | number[] | undefined} coverBytes */
+async function showCoverData(mimeType, coverBytes) {
+    clearCoverPreview();
+    if (!mimeType || !coverBytes) {
+        return;
+    }
+
+    const bytes = coverBytes instanceof Uint8Array ? coverBytes : new Uint8Array(coverBytes);
+    const objectUrl = bytesToBlobUrl(bytes, mimeType);
+    try {
+        const dimensions = await drawCoverImage(objectUrl);
+        coverSource = { file: null, bytes, mimeType, ...dimensions };
+    } finally {
+        URL.revokeObjectURL(objectUrl);
+    }
+}
+
+async function showCoverFile(file) {
     clearCoverPreview();
     if (!file || !file.type.startsWith('image/')) {
         return;
     }
-    coverObjectUrl = URL.createObjectURL(file);
-    coverPreview.src = coverObjectUrl;
-    coverPreview.style.display = 'block';
-}
 
-function showCoverData(mimeType, base64Data) {
-    clearCoverPreview();
-    if (!mimeType || !base64Data) {
-        return;
+    const bytes = await readBytes(file);
+    const objectUrl = URL.createObjectURL(file);
+    try {
+        const dimensions = await drawCoverImage(objectUrl);
+        coverSource = { file, bytes, mimeType: file.type, ...dimensions };
+    } finally {
+        URL.revokeObjectURL(objectUrl);
     }
-    coverPreview.src = `data:${mimeType};base64,${base64Data}`;
-    coverPreview.style.display = 'block';
 }
 
 function clearDownload() {
@@ -50,8 +119,7 @@ function clearDownload() {
         downloadUrl = null;
     }
     downloadName = '';
-    downloadButton.classList.remove('visible');
-    downloadButton.hidden = true;
+    elements.download.hidden = true;
 }
 
 function downloadUpdatedFile() {
@@ -64,38 +132,61 @@ function downloadUpdatedFile() {
     link.click();
 }
 
-albumCoverInput.addEventListener('change', function (event) {
-    showCoverFile(event.target.files[0]);
-});
-
 function setStatus(message, kind = '') {
-    status.textContent = message;
-    status.className = 'status';
+    elements.status.textContent = message;
+    elements.status.className = 'status';
     if (kind) {
-        status.classList.add(kind);
+        elements.status.classList.add(kind);
     }
 }
 
-async function fileToBytes(file) {
-    const buffer = await file.arrayBuffer();
-    return new Uint8Array(buffer);
+function reportError(operation, error, fallback) {
+    setStatus(getErrorMessage(error, fallback), 'error');
+    console.error(`${operation} failed`, error);
 }
 
-function buildFieldsJson() {
+/** @param {Blob} blob @returns {Promise<Uint8Array>} */
+async function readBytes(blob) {
+    return new Uint8Array(await blob.arrayBuffer());
+}
+
+function canvasToBlob() {
+    return new Promise((resolve, reject) => {
+        elements.coverPreview.toBlob((blob) => {
+            if (blob) {
+                resolve(blob);
+            } else {
+                reject(new Error('Unable to encode cover preview.'));
+            }
+        }, COVER_MIME_TYPE, COVER_QUALITY);
+    });
+}
+
+/** @param {CoverFields | null} cover @returns {TagFields} */
+function buildFields(cover) {
     const fields = {};
 
-    if (titleInput.value.trim()) {
-        fields.title = titleInput.value.trim();
+    const title = elements.title.value.trim();
+    const artist = elements.artist.value.trim();
+    const albumTitle = elements.album.value.trim();
+    const albumArtist = elements.albumArtist.value.trim();
+
+    if (title) {
+        fields.title = title;
     }
-    if (artistInput.value.trim()) {
-        fields.artist = artistInput.value.trim();
+    if (artist) {
+        fields.artist = artist;
     }
+
     const album = {};
-    if (albumInput.value.trim()) {
-        album.album = albumInput.value.trim();
+    if (albumTitle) {
+        album.album = albumTitle;
     }
-    if (albumArtistInput.value.trim()) {
-        album.album_artist = albumArtistInput.value.trim();
+    if (albumArtist) {
+        album.album_artist = albumArtist;
+    }
+    if (cover) {
+        album.cover = cover;
     }
     if (Object.keys(album).length > 0) {
         fields.album = album;
@@ -104,46 +195,77 @@ function buildFieldsJson() {
     return fields;
 }
 
-async function refreshFieldsPreview() {
-    const fields = buildFieldsJson();
-    fieldsTextarea.value = JSON.stringify(fields, null, 2);
-    return fields;
+/** @param {TagFields} fields */
+async function applyFields(fields) {
+    elements.title.value = fields.title || '';
+    elements.artist.value = fields.artist || '';
+    elements.album.value = fields.album?.album || '';
+    elements.albumArtist.value = fields.album?.album_artist || '';
+    await showCoverData(fields.album?.cover?.mime_type, fields.album?.cover?.data);
 }
 
-function applyFieldsJson(json) {
-    const fields = JSON.parse(json);
-    titleInput.value = fields.title || '';
-    artistInput.value = fields.artist || '';
-    albumInput.value = fields.album?.album || '';
-    showCoverData(fields.album?.cover?.mime_type, fields.album?.cover?.data);
-    albumArtistInput.value = fields.album?.album_artist || '';
-    fieldsTextarea.value = JSON.stringify(fields, null, 2);
+function getCoverFile() {
+    const coverFile = getSelectedFile(elements.albumCover);
+    if (!coverFile) {
+        return null;
+    }
+    if (!coverFile.type.startsWith('image/')) {
+        throw new Error('Cover must be an image.');
+    }
+    return coverFile;
+}
+
+/** @param {File | null} coverFile @returns {Promise<CoverFields | null>} */
+async function getCoverPayload(coverFile) {
+    if (coverFile && (!coverSource || coverSource.file !== coverFile)) {
+        await showCoverFile(coverFile);
+    }
+
+    if (!coverSource) {
+        return null;
+    }
+
+    const isCompatible = coverSource.mimeType.toLowerCase() === COVER_MIME_TYPE
+        && coverSource.width === COVER_SIZE
+        && coverSource.height === COVER_SIZE;
+
+    if (isCompatible) {
+        return {
+            bytes: coverSource.bytes,
+            mimeType: coverSource.mimeType,
+        };
+    }
+
+    const blob = await canvasToBlob();
+
+    return {
+        bytes: await readBytes(blob),
+        mimeType: blob.type,
+    };
 }
 
 async function loadAudioFile() {
-    const audioFile = audioFileInput.files && audioFileInput.files[0];
+    const audioFile = getSelectedFile(elements.audioFile);
     if (!audioFile) {
         return;
     }
 
     setStatus('Reading tags...', '');
     try {
-        set_file(await fileToBytes(audioFile));
-        applyFieldsJson(await read_from_file(audioFile.name));
+        set_file(await readBytes(audioFile));
+        /** @type {TagFields} */
+        const fields = await read_from_file(audioFile.name);
+        await applyFields(fields);
         setStatus('Tags loaded.');
     } catch (error) {
-        const message = error && typeof error === 'object' && 'message' in error
-            ? String(error.message)
-            : String(error);
-        setStatus(message || 'Unable to read tags.', 'error');
-        console.error('read_from_file failed', error);
+        reportError('read_from_file', error, 'Unable to read tags.');
     }
 }
 
 async function handleSubmit(event) {
     event.preventDefault();
 
-    const audioFile = audioFileInput.files && audioFileInput.files[0];
+    const audioFile = getSelectedFile(elements.audioFile);
     if (!audioFile) {
         setStatus('Choose an audio file first.', 'error');
         return;
@@ -153,64 +275,46 @@ async function handleSubmit(event) {
     clearDownload();
 
     try {
-        set_file(await fileToBytes(audioFile));
-        const fields = await refreshFieldsPreview();
-        await write_to_file(
-            audioFile.name,
-            JSON.stringify(fields),
-            albumCoverInput.files && albumCoverInput.files[0] ?
-                await fileToBytes(albumCoverInput.files[0]) : null,
-            albumCoverInput.files && albumCoverInput.files[0] ?
-                albumCoverInput.files[0].type || 'application/octet-stream' : null
-        );
-        const updatedBytes = get_file();
+        set_file(await readBytes(audioFile));
+        const coverFile = getCoverFile();
+        const cover = await getCoverPayload(coverFile);
+        await write_to_file(audioFile.name, buildFields(cover && {
+            mime_type: cover.mimeType,
+            data: cover.bytes,
+        }));
+        const updatedBytes = take_file();
 
         const output = new Blob([updatedBytes], { type: audioFile.type || 'application/octet-stream' });
         downloadUrl = URL.createObjectURL(output);
         downloadName = `updated-${audioFile.name}`;
-        downloadButton.classList.add('visible');
-        downloadButton.hidden = false;
+        elements.download.hidden = false;
         setStatus(`Rust returned ${updatedBytes.length} bytes. Download is ready.`, 'ok');
     } catch (error) {
-        const message = error && typeof error === 'object' && 'message' in error
-            ? String(error.message)
-            : String(error);
-        setStatus(message || 'Unknown error', 'error');
-        console.error('write_to_file failed', error);
+        reportError('write_to_file', error, 'Unknown error');
     }
 }
 
 function resetForm() {
-    form.reset();
+    elements.form.reset();
     clearCoverPreview();
-    fieldsTextarea.value = '{}';
     clearDownload();
     setStatus('Waiting for a file.');
 }
 
 async function run() {
     await init();
-    fieldsTextarea.value = '{}';
     setStatus('WASM loaded');
 
-    form.addEventListener('submit', handleSubmit);
-    clearButton.addEventListener('click', resetForm);
-    downloadButton.addEventListener('click', downloadUpdatedFile);
+    elements.form.addEventListener('submit', handleSubmit);
+    elements.clearButton.addEventListener('click', resetForm);
+    elements.download.addEventListener('click', downloadUpdatedFile);
 
-    audioFileInput.addEventListener('change', () => {
+    elements.audioFile.addEventListener('change', () => {
         void loadAudioFile();
     });
-
-    [titleInput, artistInput, albumInput, albumArtistInput, albumCoverInput].forEach((element) => {
-        element.addEventListener('input', () => {
-            void refreshFieldsPreview();
-        });
-        element.addEventListener('change', () => {
-            void refreshFieldsPreview();
-        });
+    elements.albumCover.addEventListener('change', () => {
+        void showCoverFile(getSelectedFile(elements.albumCover));
     });
-
-    void refreshFieldsPreview();
 }
 
 void run();

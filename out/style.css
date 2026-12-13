@@ -1,0 +1,23 @@
+form {
+    display: grid;
+    gap: 1rem;
+}
+
+.form-fields {
+    display: grid;
+    gap: 1rem;
+}
+
+.form-field {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.form-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+#cover-preview:not([hidden]) {
+    display: block;
+}

@@ -1,9 +1,13 @@
 #[no_mangle]
 pub extern "C" fn fopen(_filename: *const i8, _mode: *const i8) -> *mut crate::FileHandle {
     crate::FILE.with_borrow_mut(|file| {
-        file.as_mut()
-            .map(|state| state.handle.as_mut() as *mut crate::FileHandle)
-            .unwrap_or(std::ptr::null_mut())
+        let state = match file.as_mut() {
+            Some(state) => state,
+            None => return std::ptr::null_mut(),
+        };
+
+        state.position = 0;
+        state.handle.as_mut()
     })
 }
 
@@ -43,6 +47,11 @@ pub extern "C" fn fseek(
 
 #[no_mangle]
 pub extern "C" fn fclose(_file: *mut crate::FileHandle) -> i32 {
+    crate::FILE.with_borrow_mut(|file| {
+        if let Some(state) = file.as_mut() {
+            state.position = 0;
+        }
+    });
     0
 }
 

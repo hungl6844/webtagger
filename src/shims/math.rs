@@ -1,44 +1,45 @@
+use std::cmp::Ordering;
 use std::ffi::c_void;
 use std::os::raw::c_long;
 
 #[no_mangle]
 pub extern "C" fn floor(x: f64) -> f64 {
-    x.floor()
+    libm::floor(x)
 }
 
 #[no_mangle]
 pub extern "C" fn ceil(x: f64) -> f64 {
-    x.ceil()
+    libm::ceil(x)
 }
 
 #[no_mangle]
 pub extern "C" fn sqrt(x: f64) -> f64 {
-    x.sqrt()
+    libm::sqrt(x)
 }
 
 #[no_mangle]
 pub extern "C" fn sin(x: f64) -> f64 {
-    x.sin()
+    libm::sin(x)
 }
 
 #[no_mangle]
 pub extern "C" fn cos(x: f64) -> f64 {
-    x.cos()
+    libm::cos(x)
 }
 
 #[no_mangle]
 pub extern "C" fn asin(x: f64) -> f64 {
-    x.asin()
+    libm::asin(x)
 }
 
 #[no_mangle]
 pub extern "C" fn acos(x: f64) -> f64 {
-    x.acos()
+    libm::acos(x)
 }
 
 #[no_mangle]
 pub extern "C" fn atan(x: f64) -> f64 {
-    x.atan()
+    libm::atan(x)
 }
 
 #[no_mangle]
@@ -58,14 +59,40 @@ pub extern "C" fn qsort(
     size: usize,
     compar: unsafe extern "C" fn(*const c_void, *const c_void) -> i32,
 ) {
+    if base.is_null() || nmemb <= 1 || size == 0 {
+        return;
+    }
+
     unsafe {
-        let slice = std::slice::from_raw_parts_mut(base as *mut u8, nmemb * size);
-        slice.sort_unstable_by(|a, b| {
-            let a_ptr = a as *const u8 as *const c_void;
-            let b_ptr = b as *const u8 as *const c_void;
-            let result = compar(a_ptr, b_ptr);
-            result.cmp(&0)
+        let raw_bytes = std::slice::from_raw_parts_mut(base as *mut u8, nmemb * size);
+        let mut offsets: Vec<usize> = (0..nmemb).map(|i| i * size).collect();
+
+        offsets.sort_unstable_by(|&a, &b| {
+            let res = compar(
+                raw_bytes.as_ptr().add(a) as *const c_void,
+                raw_bytes.as_ptr().add(b) as *const c_void,
+            );
+            if res < 0 {
+                Ordering::Less
+            } else if res > 0 {
+                Ordering::Greater
+            } else {
+                Ordering::Equal
+            }
         });
+
+        for i in 0..nmemb {
+            let mut current = i;
+            while offsets[current] != usize::MAX && offsets[current] != current * size {
+                let next = offsets[current] / size;
+                std::ptr::swap_nonoverlapping(
+                    raw_bytes.as_mut_ptr().add(current * size),
+                    raw_bytes.as_mut_ptr().add(next * size),
+                    size,
+                );
+                current = std::mem::replace(&mut offsets[current], usize::MAX) / size;
+            }
+        }
     }
 }
 
@@ -76,12 +103,12 @@ pub extern "C" fn rint(x: f64) -> f64 {
 
 #[no_mangle]
 pub extern "C" fn log(x: f64) -> f64 {
-    x.ln()
+    libm::log(x)
 }
 
 #[no_mangle]
 pub extern "C" fn exp(x: f64) -> f64 {
-    x.exp()
+    libm::exp(x)
 }
 
 #[no_mangle]
